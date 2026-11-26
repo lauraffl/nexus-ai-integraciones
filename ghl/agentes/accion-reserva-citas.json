@@ -1,0 +1,15 @@
+{
+  "type": "appointmentBooking",
+  "name": "Agendar visita o cita",
+  "details": {
+    "calendarId": "REEMPLAZAR_CALENDAR_ID",
+    "onlySendLink": false,
+    "triggerWorkflow": false,
+    "sleepAfterBooking": true,
+    "sleepTime": 24,
+    "sleepTimeUnit": "hours",
+    "transferBot": false,
+    "rescheduleEnabled": true,
+    "cancelEnabled": true
+  }
+}
