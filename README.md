@@ -15,3 +15,6 @@ Documentación oficial: https://marketplace.gohighlevel.com/docs/ghl/conversatio
 Notas:
 - Cabecera `Version: v3`. El token necesita los scopes `conversation-ai.write`, `contacts.readonly`, `calendars.readonly`…
 - La acción `appointmentBooking` exige en `details` todos los booleanos de la plantilla; si `sleepAfterBooking` es `true`, también `sleepTime` y `sleepTimeUnit` (deducido de los errores de validación de la API).
+
+## SOPs
+- [`sops/agente-conversacional/SOP.md`](sops/agente-conversacional/SOP.md): cómo construimos los agentes conversacionales de texto (GHL o n8n). Es la fuente única de verdad: la skill `agente-conversacional-inmobiliaria` lo lee de la rama `main` en cada ejecución, así que cualquier cambio aquí se aplica en la siguiente construcción.
