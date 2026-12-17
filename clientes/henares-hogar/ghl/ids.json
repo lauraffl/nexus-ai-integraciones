@@ -1,0 +1,17 @@
+{
+ "agente": {
+  "id": "6ZaLpq420Klg54Wn3J4a",
+  "nombre": "Lucía · Henares Hogar (demo)",
+  "modo": "suggestive"
+ },
+ "knowledgeBase": "wpumSNyZAkf2YYHmE7mY",
+ "pipeline_leads_ia": "0SUF4GmAs4tFOljQhF96",
+ "pendiente_en_interfaz": [
+  "accion humanHandOver (la API falla)",
+  "workflows",
+  "widget de chat"
+ ],
+ "knowledgeBaseCarteraDemo": "ZJ7DIuoSvsXHM3Gn1rK6",
+ "workflow_n8n_wf5": "o8L1bEPgoxgggtLs",
+ "calendarioUnico": "xhXxpSXSbrMiuByTJUFB"
+}

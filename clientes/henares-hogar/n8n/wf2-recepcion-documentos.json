@@ -1,0 +1,471 @@
+{
+ "name": "WF2 · Recepción y clasificación de documentos (demo Henares Hogar)",
+ "nodes": [
+  {
+   "parameters": {
+    "formTitle": "Sube tu documentación · Inmobiliaria Henares Hogar",
+    "formDescription": "Selecciona los archivos que tengas (PDF o foto). Puedes subir varios a la vez y completar el resto más tarde.",
+    "formFields": {
+     "values": [
+      {
+       "fieldType": "hiddenField",
+       "fieldName": "id_cliente"
+      },
+      {
+       "fieldLabel": "documentos",
+       "fieldType": "file",
+       "multipleFiles": true,
+       "acceptFileTypes": ".pdf,.jpg,.jpeg,.png",
+       "requiredField": true
+      }
+     ]
+    },
+    "options": {
+     "appendAttribution": false,
+     "buttonLabel": "Enviar documentos"
+    }
+   },
+   "id": "w1",
+   "name": "Subir documentos",
+   "type": "n8n-nodes-base.formTrigger",
+   "typeVersion": 2.6,
+   "position": [
+    0,
+    0
+   ],
+   "webhookId": "subir-documentos-demo"
+  },
+  {
+   "parameters": {
+    "jsCode": "const form = $input.first();\nconst salida = [];\nfor (const key of Object.keys(form.binary || {})) {\n  const bin = form.binary[key];\n  const buf = await this.helpers.getBinaryDataBuffer(0, key);\n  salida.push({ json: { archivo: bin.fileName || key, mime: bin.mimeType || 'application/octet-stream', b64: buf.toString('base64'), id_cliente: form.json.id_cliente }, binary: { data: bin } });\n}\nreturn salida;"
+   },
+   "id": "w3a",
+   "name": "Separar archivos",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    125,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "operation": "read",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1ytD26C6Tjm0RQgB1dgnXDqfJ2jqutrjO1J1riZlRXFU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "Clientes"
+    },
+    "filtersUI": {
+     "values": [
+      {
+       "lookupColumn": "id_cliente",
+       "lookupValue": "={{ $('Subir documentos').first().json.id_cliente }}"
+      }
+     ]
+    },
+    "options": {}
+   },
+   "id": "w2",
+   "name": "Leer cliente",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    375,
+    0
+   ],
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "cobxcmkSvLH4Ex4v",
+     "name": "Drive Nexus"
+    }
+   },
+   "executeOnce": true
+  },
+  {
+   "parameters": {
+    "operation": "read",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1ytD26C6Tjm0RQgB1dgnXDqfJ2jqutrjO1J1riZlRXFU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "Checklist"
+    },
+    "filtersUI": {
+     "values": [
+      {
+       "lookupColumn": "id_cliente",
+       "lookupValue": "={{ $('Subir documentos').first().json.id_cliente }}"
+      }
+     ]
+    },
+    "options": {}
+   },
+   "id": "w3",
+   "name": "Leer checklist del cliente",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    625,
+    0
+   ],
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "cobxcmkSvLH4Ex4v",
+     "name": "Drive Nexus"
+    }
+   },
+   "executeOnce": true
+  },
+  {
+   "parameters": {
+    "jsCode": "const MODEL = 'gpt-4.1-mini';\nconst cliente = $('Leer cliente').first().json;\nconst filas = $input.all().map(i => i.json);\nconst pendientes = filas.filter(f => f.responsable === 'cliente' && f.estado !== 'recibido').map(f => f.documento);\nconst salida = [];\nfor (const f of $('Separar archivos').all()) {\n  const { archivo, mime, b64 } = f.json;\n  const prompt = 'You classify documents for a Spanish real estate agency. Look at the attached file and choose which of the following required documents it is. '\n    + 'Required documents (answer with the EXACT text of one item, or \"otro\" if none matches):\\n- ' + pendientes.join('\\n- ')\n    + '\\n\\nAlso say whether the file is legible and looks complete. Reply only with the JSON requested. Write \"motivo\" in Spanish, in one short sentence.';\n  const contenido = [{ type: 'input_text', text: prompt }];\n  if (mime === 'application/pdf') contenido.push({ type: 'input_file', filename: archivo, file_data: 'data:application/pdf;base64,' + b64 });\n  else contenido.push({ type: 'input_image', image_url: 'data:' + mime + ';base64,' + b64 });\n  const body = { model: MODEL, input: [{ role: 'user', content: contenido }],\n    text: { format: { type: 'json_schema', name: 'clasificacion', strict: true, schema: {\n      type: 'object', additionalProperties: false, required: ['tipo','confianza','legible','motivo'],\n      properties: { tipo: { type: 'string' }, confianza: { type: 'number' }, legible: { type: 'boolean' }, motivo: { type: 'string' } } } } } };\n  salida.push({ json: { archivo, mime, id_cliente: cliente.id_cliente, nombre_cliente: cliente.nombre, email: cliente.email, carpeta_id: cliente.carpeta_id, openai_body: body } });\n}\nreturn salida;"
+   },
+   "id": "w4",
+   "name": "Preparar archivos",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    750,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "https://api.openai.com/v1/responses",
+    "authentication": "predefinedCredentialType",
+    "nodeCredentialType": "openAiApi",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json.openai_body) }}",
+    "options": {
+     "timeout": 120000
+    }
+   },
+   "id": "w5",
+   "name": "Clasificar con IA",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1000,
+    0
+   ],
+   "credentials": {
+    "openAiApi": {
+     "id": "XoT2AD4LSDX0ncO0",
+     "name": "OpenAI account"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "jsCode": "const prep = $('Preparar archivos').all();\nconst sepa = $('Separar archivos').all();\nconst filas = $('Leer checklist del cliente').all().map(i => i.json);\nconst out = [];\n$input.all().forEach((it, i) => {\n  const meta = prep[i].json;\n  let r = { tipo: 'otro', confianza: 0, legible: false, motivo: 'No se pudo interpretar la respuesta.' };\n  try {\n    const msg = (it.json.output || []).find(o => o.type === 'message');\n    const txt = msg.content.find(c => c.type === 'output_text').text;\n    r = JSON.parse(txt);\n  } catch (e) {}\n  const fila = filas.find(f => f.documento === r.tipo && f.responsable === 'cliente');\n  const ok = !!fila && r.legible && r.confianza >= 0.6;\n  const estado = ok ? 'recibido' : (fila ? 'revisar' : 'sin clasificar');\n  const nombreFinal = (fila ? r.tipo : 'Sin clasificar') + ' - ' + meta.archivo;\n  out.push({ json: { archivo: meta.archivo, nombre_final: nombreFinal, carpeta_id: meta.carpeta_id, id_cliente: meta.id_cliente,\n    nombre_cliente: meta.nombre_cliente, email: meta.email, tipo: r.tipo, confianza: r.confianza, legible: r.legible, motivo: r.motivo,\n    row_number: fila ? fila.row_number : null, estado }, binary: { data: sepa[i].binary.data } });\n});\nreturn out;"
+   },
+   "id": "w6",
+   "name": "Interpretar resultado",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1250,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "resource": "file",
+    "operation": "upload",
+    "inputDataFieldName": "data",
+    "name": "={{ $json.nombre_final }}",
+    "driveId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "My Drive",
+     "cachedResultName": "My Drive"
+    },
+    "folderId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "={{ $json.carpeta_id }}"
+    },
+    "options": {}
+   },
+   "id": "w7",
+   "name": "Guardar en carpeta del cliente",
+   "type": "n8n-nodes-base.googleDrive",
+   "typeVersion": 3,
+   "position": [
+    1500,
+    0
+   ],
+   "credentials": {
+    "googleDriveOAuth2Api": {
+     "id": "gSPUPV8A8AQwiNzG",
+     "name": "Drive Nexus"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "jsCode": "const meta = $('Interpretar resultado').all().map(i => i.json);\nconst hoy = new Date().toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid' });\nconst data = [];\nconst recibidos = [], revisar = [], otros = [];\n$input.all().forEach((it, i) => {\n  const m = meta[i];\n  const enlace = 'https://drive.google.com/file/d/' + it.json.id + '/view';\n  if (m.row_number) {\n    data.push({ range: 'Checklist!E' + m.row_number + ':G' + m.row_number, values: [[m.estado, hoy, enlace]] });\n    (m.estado === 'recibido' ? recibidos : revisar).push(m.tipo);\n  } else otros.push(m.archivo);\n});\nreturn [{ json: { id_cliente: meta[0].id_cliente, email: meta[0].email, nombre_cliente: meta[0].nombre_cliente,\n  recibidos, revisar, otros, batch: { valueInputOption: 'USER_ENTERED', data }, hay_cambios: data.length > 0 } }];"
+   },
+   "id": "w8",
+   "name": "Resumen y cambios",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1750,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "https://sheets.googleapis.com/v4/spreadsheets/1ytD26C6Tjm0RQgB1dgnXDqfJ2jqutrjO1J1riZlRXFU/values:batchUpdate",
+    "authentication": "predefinedCredentialType",
+    "nodeCredentialType": "googleSheetsOAuth2Api",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json.hay_cambios ? $json.batch : {valueInputOption:'RAW',data:[]}) }}",
+    "options": {}
+   },
+   "id": "w9",
+   "name": "Actualizar checklist",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    2000,
+    0
+   ],
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "cobxcmkSvLH4Ex4v",
+     "name": "Drive Nexus"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "operation": "read",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1ytD26C6Tjm0RQgB1dgnXDqfJ2jqutrjO1J1riZlRXFU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "Checklist"
+    },
+    "filtersUI": {
+     "values": [
+      {
+       "lookupColumn": "id_cliente",
+       "lookupValue": "={{ $('Resumen y cambios').first().json.id_cliente }}"
+      }
+     ]
+    },
+    "options": {}
+   },
+   "id": "w10",
+   "name": "Releer checklist",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    2250,
+    0
+   ],
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "cobxcmkSvLH4Ex4v",
+     "name": "Drive Nexus"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "jsCode": "const r = $('Resumen y cambios').first().json;\nconst filas = $input.all().map(i => i.json);\nconst faltan = filas.filter(f => f.responsable === 'cliente' && f.estado !== 'recibido').map(f => f.documento);\nconst nombre = String(r.nombre_cliente).split(' ')[0];\nconst enlace = 'https://n8n.nexusaistudio.es/form/subir-documentos-demo?id_cliente=' + encodeURIComponent(r.id_cliente);\nlet h = '<div style=\"font-family:Arial,sans-serif;max-width:560px;color:#222\"><p>Hola, ' + nombre + ':</p>';\nif (r.recibidos.length) h += '<p>Hemos recibido correctamente:</p><ul>' + r.recibidos.map(d => '<li>' + d + '</li>').join('') + '</ul>';\nif (r.revisar.length) h += '<p>Estos los revisará un compañero porque no hemos podido validarlos del todo: ' + r.revisar.join(', ') + '.</p>';\nif (r.otros.length) h += '<p>Hemos guardado también otros archivos que revisará el equipo: ' + r.otros.join(', ') + '.</p>';\nif (faltan.length) h += '<p>Todavía nos falta:</p><ul>' + faltan.map(d => '<li>' + d + '</li>').join('') + '</ul><p><a href=\"' + enlace + '\" style=\"background:#0E0E10;color:#F5F1E8;padding:12px 20px;text-decoration:none;border-radius:6px;display:inline-block\">Subir más documentos</a></p>';\nelse h += '<p><b>¡Ya tenemos toda tu documentación!</b> Un compañero se pondrá en contacto contigo.</p>';\nh += '<p>Un saludo,<br>El equipo de Henares Hogar</p><p style=\"font-size:12px;color:#888\">Mensaje de demostración de Nexus AI Studio.</p></div>';\nreturn [{ json: { to: r.email, subject: faltan.length ? 'Hemos recibido tus documentos: aún faltan ' + faltan.length : 'Documentación completa', html: h, faltan } }];"
+   },
+   "id": "w11",
+   "name": "Preparar email de confirmación",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    2500,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "sendTo": "={{ $json.to }}",
+    "subject": "={{ $json.subject }}",
+    "emailType": "html",
+    "message": "={{ $json.html }}",
+    "options": {
+     "senderName": "Inmobiliaria Henares Hogar (demo)",
+     "appendAttribution": false
+    }
+   },
+   "id": "w12",
+   "name": "Confirmar al cliente",
+   "type": "n8n-nodes-base.gmail",
+   "typeVersion": 2.1,
+   "position": [
+    2750,
+    0
+   ],
+   "credentials": {
+    "gmailOAuth2": {
+     "id": "UVKRD23UNl4Q437c",
+     "name": "Gmail Nexus"
+    }
+   }
+  }
+ ],
+ "connections": {
+  "Subir documentos": {
+   "main": [
+    [
+     {
+      "node": "Separar archivos",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Separar archivos": {
+   "main": [
+    [
+     {
+      "node": "Leer cliente",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Leer cliente": {
+   "main": [
+    [
+     {
+      "node": "Leer checklist del cliente",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Leer checklist del cliente": {
+   "main": [
+    [
+     {
+      "node": "Preparar archivos",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Preparar archivos": {
+   "main": [
+    [
+     {
+      "node": "Clasificar con IA",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Clasificar con IA": {
+   "main": [
+    [
+     {
+      "node": "Interpretar resultado",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Interpretar resultado": {
+   "main": [
+    [
+     {
+      "node": "Guardar en carpeta del cliente",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Guardar en carpeta del cliente": {
+   "main": [
+    [
+     {
+      "node": "Resumen y cambios",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Resumen y cambios": {
+   "main": [
+    [
+     {
+      "node": "Actualizar checklist",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Actualizar checklist": {
+   "main": [
+    [
+     {
+      "node": "Releer checklist",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Releer checklist": {
+   "main": [
+    [
+     {
+      "node": "Preparar email de confirmación",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Preparar email de confirmación": {
+   "main": [
+    [
+     {
+      "node": "Confirmar al cliente",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1"
+ }
+}
