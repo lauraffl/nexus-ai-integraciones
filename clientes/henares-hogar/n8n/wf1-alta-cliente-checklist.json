@@ -1,0 +1,554 @@
+{
+ "name": "WF1 · Alta cliente y checklist (demo Henares Hogar)",
+ "nodes": [
+  {
+   "parameters": {
+    "formTitle": "Alta de cliente · Inmobiliaria Henares Hogar (demo)",
+    "formDescription": "Rellena los datos para abrir el expediente y recibir la lista de documentos.",
+    "path": "alta-cliente-demo",
+    "formFields": {
+     "values": [
+      {
+       "fieldLabel": "nombre",
+       "requiredField": true
+      },
+      {
+       "fieldLabel": "telefono",
+       "requiredField": true
+      },
+      {
+       "fieldLabel": "email",
+       "fieldType": "email",
+       "requiredField": true
+      },
+      {
+       "fieldLabel": "rol",
+       "fieldType": "dropdown",
+       "requiredField": true,
+       "fieldOptions": {
+        "values": [
+         {
+          "option": "Comprador"
+         },
+         {
+          "option": "Vendedor"
+         },
+         {
+          "option": "Propietario"
+         },
+         {
+          "option": "Inquilino"
+         }
+        ]
+       }
+      },
+      {
+       "fieldLabel": "inmueble"
+      }
+     ]
+    },
+    "options": {}
+   },
+   "id": "n1",
+   "name": "Alta de cliente",
+   "type": "n8n-nodes-base.formTrigger",
+   "typeVersion": 2.6,
+   "position": [
+    0,
+    0
+   ],
+   "webhookId": "alta-cliente-demo"
+  },
+  {
+   "parameters": {
+    "assignments": {
+     "assignments": [
+      {
+       "id": "nombre",
+       "name": "nombre",
+       "value": "={{ $json.nombre }}",
+       "type": "string"
+      },
+      {
+       "id": "id_cliente",
+       "name": "id_cliente",
+       "value": "=CLI-{{ $now.toFormat('yyMMddHHmmss') }}",
+       "type": "string"
+      },
+      {
+       "id": "telefono",
+       "name": "telefono",
+       "value": "={{ String($json.telefono).replace(/\\D/g, '').replace(/^(?=\\d{9}$)/, '34') }}",
+       "type": "string"
+      },
+      {
+       "id": "email",
+       "name": "email",
+       "value": "={{ $json.email }}",
+       "type": "string"
+      },
+      {
+       "id": "rol",
+       "name": "rol",
+       "value": "={{ $json.rol.toLowerCase() }}",
+       "type": "string"
+      },
+      {
+       "id": "inmueble",
+       "name": "inmueble",
+       "value": "={{ $json.inmueble || '' }}",
+       "type": "string"
+      },
+      {
+       "id": "fecha_alta",
+       "name": "fecha_alta",
+       "value": "={{ $now.setZone('Europe/Madrid').toFormat('dd/MM/yyyy') }}",
+       "type": "string"
+      }
+     ]
+    },
+    "options": {}
+   },
+   "id": "n2",
+   "name": "Datos cliente",
+   "type": "n8n-nodes-base.set",
+   "typeVersion": 3.5,
+   "position": [
+    250,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "resource": "folder",
+    "name": "={{ $json.nombre }} - {{ $json.rol }}",
+    "driveId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "My Drive",
+     "cachedResultName": "My Drive"
+    },
+    "folderId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "15MFnPrEBJxBLeBw_lGHZtSmHsRILcN84"
+    },
+    "options": {}
+   },
+   "id": "n3",
+   "name": "Crear carpeta en Drive",
+   "type": "n8n-nodes-base.googleDrive",
+   "typeVersion": 3,
+   "position": [
+    500,
+    0
+   ],
+   "credentials": {
+    "googleDriveOAuth2Api": {
+     "id": "gSPUPV8A8AQwiNzG",
+     "name": "Drive Nexus"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "operation": "append",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1ytD26C6Tjm0RQgB1dgnXDqfJ2jqutrjO1J1riZlRXFU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "Clientes"
+    },
+    "columns": {
+     "mappingMode": "defineBelow",
+     "value": {
+      "id_cliente": "={{ $('Datos cliente').first().json.id_cliente }}",
+      "nombre": "={{ $('Datos cliente').first().json.nombre }}",
+      "telefono": "={{ $('Datos cliente').first().json.telefono }}",
+      "email": "={{ $('Datos cliente').first().json.email }}",
+      "rol": "={{ $('Datos cliente').first().json.rol }}",
+      "inmueble": "={{ $('Datos cliente').first().json.inmueble }}",
+      "carpeta_id": "={{ $json.id }}",
+      "estado": "En curso",
+      "fecha_alta": "={{ $('Datos cliente').first().json.fecha_alta }}"
+     },
+     "matchingColumns": [],
+     "schema": [
+      {
+       "id": "id_cliente",
+       "displayName": "id_cliente",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "nombre",
+       "displayName": "nombre",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "telefono",
+       "displayName": "telefono",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "email",
+       "displayName": "email",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "rol",
+       "displayName": "rol",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "inmueble",
+       "displayName": "inmueble",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "carpeta_id",
+       "displayName": "carpeta_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "estado",
+       "displayName": "estado",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "fecha_alta",
+       "displayName": "fecha_alta",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      }
+     ]
+    },
+    "options": {}
+   },
+   "id": "n4",
+   "name": "Registrar en Clientes",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    750,
+    0
+   ],
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "cobxcmkSvLH4Ex4v",
+     "name": "Drive Nexus"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "operation": "read",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1ytD26C6Tjm0RQgB1dgnXDqfJ2jqutrjO1J1riZlRXFU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "Plantilla"
+    },
+    "filtersUI": {
+     "values": [
+      {
+       "lookupColumn": "rol",
+       "lookupValue": "={{ $('Datos cliente').first().json.rol }}"
+      }
+     ]
+    },
+    "options": {}
+   },
+   "id": "n5",
+   "name": "Leer plantilla del rol",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    1000,
+    0
+   ],
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "cobxcmkSvLH4Ex4v",
+     "name": "Drive Nexus"
+    }
+   },
+   "alwaysOutputData": false
+  },
+  {
+   "parameters": {
+    "assignments": {
+     "assignments": [
+      {
+       "id": "id_cliente",
+       "name": "id_cliente",
+       "value": "={{ $('Datos cliente').first().json.id_cliente }}",
+       "type": "string"
+      },
+      {
+       "id": "nombre",
+       "name": "nombre",
+       "value": "={{ $('Datos cliente').first().json.nombre }}",
+       "type": "string"
+      },
+      {
+       "id": "documento",
+       "name": "documento",
+       "value": "={{ $json.documento }}",
+       "type": "string"
+      },
+      {
+       "id": "responsable",
+       "name": "responsable",
+       "value": "={{ $json.responsable }}",
+       "type": "string"
+      },
+      {
+       "id": "estado",
+       "name": "estado",
+       "value": "pendiente",
+       "type": "string"
+      },
+      {
+       "id": "fecha_recibido",
+       "name": "fecha_recibido",
+       "value": "",
+       "type": "string"
+      },
+      {
+       "id": "enlace",
+       "name": "enlace",
+       "value": "",
+       "type": "string"
+      },
+      {
+       "id": "ultimo_recordatorio",
+       "name": "ultimo_recordatorio",
+       "value": "",
+       "type": "string"
+      }
+     ]
+    },
+    "options": {}
+   },
+   "id": "n6",
+   "name": "Preparar filas del checklist",
+   "type": "n8n-nodes-base.set",
+   "typeVersion": 3.5,
+   "position": [
+    1250,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "operation": "append",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1ytD26C6Tjm0RQgB1dgnXDqfJ2jqutrjO1J1riZlRXFU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "Checklist"
+    },
+    "columns": {
+     "mappingMode": "autoMapInputData",
+     "value": {},
+     "matchingColumns": [],
+     "schema": []
+    },
+    "options": {}
+   },
+   "id": "n7",
+   "name": "Guardar checklist",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    1500,
+    0
+   ],
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "cobxcmkSvLH4Ex4v",
+     "name": "Drive Nexus"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "jsCode": "const c = $('Datos cliente').first().json;\nconst filas = $('Preparar filas del checklist').all().map(i => i.json);\nconst suyos = filas.filter(f => f.responsable === 'cliente').map(f => f.documento);\nconst nuestros = filas.filter(f => f.responsable !== 'cliente').map(f => f.documento);\nconst nombre = String(c.nombre).split(' ')[0];\nconst enlace = `https://n8n.nexusaistudio.es/form/subir-documentos-demo?id_cliente=${encodeURIComponent(c.id_cliente)}`;\nconst li = suyos.map(d => `<li>${d}</li>`).join('');\nconst nos = nuestros.length ? `<p style=\"color:#555\">Estos los gestionamos nosotros: ${nuestros.join(', ')}.</p>` : '';\nconst html = `<div style=\"font-family:Arial,sans-serif;max-width:560px;color:#222\">\n<p>Hola, ${nombre}:</p>\n<p>Gracias por confiar en <b>Inmobiliaria Henares Hogar</b>. Para avanzar con tu operación necesitamos estos documentos:</p>\n<ul>${li}</ul>\n<p><a href=\"${enlace}\" style=\"background:#0E0E10;color:#F5F1E8;padding:12px 20px;text-decoration:none;border-radius:6px;display:inline-block\">Subir mis documentos</a></p>\n${nos}\n<p>Puedes subirlos poco a poco; te avisaremos solo de lo que falte.</p>\n<p>Un saludo,<br>El equipo de Henares Hogar</p>\n<p style=\"font-size:12px;color:#888\">Mensaje de demostración de Nexus AI Studio.</p></div>`;\nreturn [{ json: { to: c.email, subject: 'Documentación para tu operación con Inmobiliaria Henares Hogar', html, id_cliente: c.id_cliente, enlace } }];"
+   },
+   "id": "n8",
+   "name": "Preparar email",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1750,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "sendTo": "={{ $json.to }}",
+    "subject": "={{ $json.subject }}",
+    "emailType": "html",
+    "message": "={{ $json.html }}",
+    "options": {
+     "senderName": "Inmobiliaria Henares Hogar (demo)",
+     "appendAttribution": false
+    }
+   },
+   "id": "n9",
+   "name": "Enviar email al cliente",
+   "type": "n8n-nodes-base.gmail",
+   "typeVersion": 2.1,
+   "position": [
+    2000,
+    0
+   ],
+   "credentials": {
+    "gmailOAuth2": {
+     "id": "UVKRD23UNl4Q437c",
+     "name": "Gmail Nexus"
+    }
+   }
+  }
+ ],
+ "connections": {
+  "Alta de cliente": {
+   "main": [
+    [
+     {
+      "node": "Datos cliente",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Datos cliente": {
+   "main": [
+    [
+     {
+      "node": "Crear carpeta en Drive",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Crear carpeta en Drive": {
+   "main": [
+    [
+     {
+      "node": "Registrar en Clientes",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Registrar en Clientes": {
+   "main": [
+    [
+     {
+      "node": "Leer plantilla del rol",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Leer plantilla del rol": {
+   "main": [
+    [
+     {
+      "node": "Preparar filas del checklist",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Preparar filas del checklist": {
+   "main": [
+    [
+     {
+      "node": "Guardar checklist",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Guardar checklist": {
+   "main": [
+    [
+     {
+      "node": "Preparar email",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Preparar email": {
+   "main": [
+    [
+     {
+      "node": "Enviar email al cliente",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1"
+ }
+}

@@ -1,0 +1,197 @@
+{
+ "name": "WF4 · Resumen semanal al comercial (demo Henares Hogar)",
+ "nodes": [
+  {
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "cronExpression",
+       "expression": "0 9 * * 1"
+      }
+     ]
+    }
+   },
+   "id": "s1",
+   "name": "Lunes a las 9:00",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    0,
+    0
+   ]
+  },
+  {
+   "parameters": {},
+   "id": "s2",
+   "name": "Ejecutar a mano",
+   "type": "n8n-nodes-base.manualTrigger",
+   "typeVersion": 1,
+   "position": [
+    0,
+    200
+   ]
+  },
+  {
+   "parameters": {
+    "operation": "read",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1ytD26C6Tjm0RQgB1dgnXDqfJ2jqutrjO1J1riZlRXFU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "Clientes"
+    },
+    "options": {}
+   },
+   "id": "s4",
+   "name": "Leer clientes",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    300,
+    200
+   ],
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "cobxcmkSvLH4Ex4v",
+     "name": "Drive Nexus"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "operation": "read",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1ytD26C6Tjm0RQgB1dgnXDqfJ2jqutrjO1J1riZlRXFU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "Checklist"
+    },
+    "options": {}
+   },
+   "id": "s5",
+   "name": "Leer checklist",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    550,
+    200
+   ],
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "cobxcmkSvLH4Ex4v",
+     "name": "Drive Nexus"
+    }
+   },
+   "executeOnce": true
+  },
+  {
+   "parameters": {
+    "jsCode": "// ---- Configuración de la demo ----\nconst COMERCIAL = 'somosnexusaistudio@gmail.com';\nconst AGENCIA = 'Inmobiliaria Henares Hogar';\n// -----------------------------------\nconst clientes = $('Leer clientes').all().map(i => i.json)\n  .filter(c => c.id_cliente && String(c.estado).trim().toLowerCase() === 'en curso');\nconst filas = $input.all().map(i => i.json);\nconst hoy = $now.setZone('Europe/Madrid').startOf('day');\nconst f = s => DateTime.fromFormat(String(s || '').trim(), 'd/M/yyyy', { zone: 'Europe/Madrid' });\nconst esc = s => String(s ?? '').replace(/[&<>]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[m]));\nconst resumen = [];\nlet recibidasSemana = 0;\nfor (const c of clientes) {\n  const suyas = filas.filter(r => r.id_cliente === c.id_cliente);\n  const delCliente = suyas.filter(r => r.responsable === 'cliente');\n  const total = delCliente.length;\n  if (!total) continue;\n  const recibidos = delCliente.filter(r => r.estado === 'recibido').length;\n  const pend = delCliente.filter(r => r.estado === 'pendiente').map(r => r.documento);\n  const revisar = delCliente.filter(r => r.estado === 'revisar').map(r => r.documento);\n  const nuestros = suyas.filter(r => r.responsable !== 'cliente' && r.estado !== 'recibido').map(r => r.documento);\n  const nuevas = delCliente.filter(r => { const d = f(r.fecha_recibido); return d.isValid && hoy.diff(d.startOf('day'), 'days').days <= 7; }).length;\n  recibidasSemana += nuevas;\n  const alta = f(c.fecha_alta);\n  const dias = alta.isValid ? Math.floor(hoy.diff(alta.startOf('day'), 'days').days) : null;\n  const pct = Math.round(100 * recibidos / total);\n  const semaforo = pct === 100 ? '🟢' : (pct < 40 || (dias !== null && dias >= 9)) ? '🔴' : '🟠';\n  resumen.push({ c, total, recibidos, pend, revisar, nuestros, nuevas, dias, pct, semaforo });\n}\nif (!resumen.length) return [];\nconst orden = { '🔴': 0, '🟠': 1, '🟢': 2 };\nresumen.sort((a, b) => orden[a.semaforo] - orden[b.semaforo] || (b.dias ?? 0) - (a.dias ?? 0));\nconst completos = resumen.filter(r => r.pct === 100).length;\nconst urgentes = resumen.filter(r => r.semaforo === '🔴').length;\nconst filasHtml = resumen.map(r => `<tr style=\"border-top:1px solid #e5e0d5\">\n<td style=\"padding:8px\">${r.semaforo}</td>\n<td style=\"padding:8px\"><b>${esc(r.c.nombre)}</b><br><span style=\"color:#777;font-size:12px\">${esc(r.c.rol)}${r.c.inmueble ? ' · ' + esc(r.c.inmueble) : ''}</span></td>\n<td style=\"padding:8px;text-align:center\">${r.dias ?? '–'}</td>\n<td style=\"padding:8px;text-align:center\">${r.recibidos}/${r.total} (${r.pct}%)</td>\n<td style=\"padding:8px;font-size:13px\">${r.pend.length ? esc(r.pend.join(', ')) : '—'}${r.revisar.length ? '<br><i>En revisión: ' + esc(r.revisar.join(', ')) + '</i>' : ''}${r.nuestros.length ? '<br><span style=\"color:#777\">Por nuestra parte: ' + esc(r.nuestros.join(', ')) + '</span>' : ''}</td></tr>`).join('');\nconst html = `<div style=\"font-family:Arial,sans-serif;max-width:760px;color:#222\">\n<h2 style=\"margin:0 0 4px\">Resumen semanal de documentación</h2>\n<p style=\"color:#777;margin:0 0 16px\">${AGENCIA} · semana del ${hoy.toFormat('dd/MM/yyyy')}</p>\n<p><b>${resumen.length}</b> ${resumen.length === 1 ? 'expediente' : 'expedientes'} en curso · <b>${completos}</b> ${completos === 1 ? 'completo' : 'completos'} · <b>${urgentes}</b> con atención urgente 🔴 · <b>${recibidasSemana}</b> ${recibidasSemana === 1 ? 'documento recibido' : 'documentos recibidos'} en los últimos 7 días.</p>\n<table style=\"border-collapse:collapse;width:100%;font-size:14px\"><tr style=\"background:#F5F1E8;text-align:left\"><th style=\"padding:8px\"></th><th style=\"padding:8px\">Cliente</th><th style=\"padding:8px\">Días</th><th style=\"padding:8px\">Entregado</th><th style=\"padding:8px\">Pendiente</th></tr>${filasHtml}</table>\n<p style=\"font-size:12px;color:#888;margin-top:16px\">🔴 menos del 40 % entregado o 9+ días desde el alta · 🟠 en marcha · 🟢 completo. Resumen automático de la demo de Nexus AI Studio.</p></div>`;\nreturn [{ json: { to: COMERCIAL, subject: `Resumen semanal: ${resumen.length} ${resumen.length === 1 ? 'expediente' : 'expedientes'} en curso${urgentes ? ' · ' + urgentes + (urgentes === 1 ? ' urgente' : ' urgentes') : ''}`, html } }];"
+   },
+   "id": "s6",
+   "name": "Preparar resumen",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    800,
+    200
+   ]
+  },
+  {
+   "parameters": {
+    "sendTo": "={{ $json.to }}",
+    "subject": "={{ $json.subject }}",
+    "emailType": "html",
+    "message": "={{ $json.html }}",
+    "options": {
+     "senderName": "Nexus AI Studio · Henares Hogar (demo)",
+     "appendAttribution": false
+    }
+   },
+   "id": "s7",
+   "name": "Enviar resumen al comercial",
+   "type": "n8n-nodes-base.gmail",
+   "typeVersion": 2.1,
+   "position": [
+    1050,
+    200
+   ],
+   "credentials": {
+    "gmailOAuth2": {
+     "id": "UVKRD23UNl4Q437c",
+     "name": "Gmail Nexus"
+    }
+   }
+  }
+ ],
+ "connections": {
+  "Lunes a las 9:00": {
+   "main": [
+    [
+     {
+      "node": "Leer clientes",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Ejecutar a mano": {
+   "main": [
+    [
+     {
+      "node": "Leer clientes",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Leer clientes": {
+   "main": [
+    [
+     {
+      "node": "Leer checklist",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Leer checklist": {
+   "main": [
+    [
+     {
+      "node": "Preparar resumen",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Preparar resumen": {
+   "main": [
+    [
+     {
+      "node": "Enviar resumen al comercial",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "timezone": "Europe/Madrid"
+ }
+}

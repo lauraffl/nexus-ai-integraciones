@@ -1,6 +1,6 @@
 # SOP · Construcción de agentes conversacionales de texto para inmobiliarias
 
-**Nexus AI Studio** · Versión 1.0 (aprobada) · 08/12/2026
+**Nexus AI Studio** · Versión 1.1 (propuesta, pendiente de aprobación) · 17/12/2026
 Responsable: Laura Flores · Ámbito: agentes de texto (WhatsApp, chat web, Instagram, Facebook, SMS)
 
 > Este documento es la fuente única de verdad para construir agentes conversacionales de texto. La skill de Claude lo lee del repositorio en cada ejecución: cualquier cambio que se suba aquí se aplica en la siguiente construcción.
@@ -181,6 +181,7 @@ Se piden en el formulario de onboarding (Fillout) y se convierten en las variabl
 | `ai_handover_message` | Mensaje al derivar | "Te paso con un compañero…" |
 | `ai_fees_policy` | Qué puede decir sobre honorarios (o "do not disclose") | "do not disclose" |
 | `ai_extra_rules` | Reglas propias del cliente (opcional) | "No hacemos alquiler de temporada" |
+| `ai_listings` | Inmuebles que el agente puede proponer (referencia, tipo, zona, habitaciones, precio, una línea por inmueble). Opcional; **vacía** si el cliente no entrega cartera o si no se puede mantener al día. No inventar nunca | "HH-101: piso en el centro, 3 hab., 259.000 €" |
 
 La información larga (FAQ, procesos, documentación necesaria, preguntas sobre hipotecas, posventa) **no va en el prompt**: va a la **base de conocimiento** (GHL Knowledge Base o la herramienta de búsqueda en n8n). GHL recomienda limitar la información fija del prompt a unas 100–200 palabras para no diluir las instrucciones.
 
@@ -190,7 +191,7 @@ La información larga (FAQ, procesos, documentación necesaria, preguntas sobre 
 
 ### 6.1 Requisitos previos
 - Subcuenta del cliente creada.
-- Token de integración privada (PIT) de la subcuenta con scopes `conversation-ai.readonly`, `conversation-ai.write`, `locations/customValues.*`, `locations/customFields.*`, `contacts.*`, `calendars.*`, `workflows.readonly`. Laura facilita el token en cada sesión: **nunca se guarda en el repositorio ni en memoria**.
+- Token de integración privada (PIT) de la subcuenta con scopes `conversation-ai.readonly`, `conversation-ai.write`, `locations/customValues.*`, `locations/customFields.*`, `contacts.*`, `calendars.*`, `calendars/events.*`, `knowledge-bases.*`, `opportunities.*`, `pipelines.create`, `workflows.readonly`, `users.readonly`. Laura facilita el token en cada sesión: **nunca se guarda en el repositorio ni en memoria**.
 - Documentación: usar **solo** la oficial (https://marketplace.gohighlevel.com/docs/). Cabecera `Version` según indique cada endpoint.
 - Canal conectado (WhatsApp, Instagram, Facebook, chat web).
 
@@ -277,9 +278,13 @@ Privacy policy: {{custom_values.ai_privacy_url}}
 {{custom_values.ai_extra_rules}}
 </client_rules>
 
+<listings>
+{{custom_values.ai_listings}}
+</listings>
+
 # CONVERSATION FLOW
 1. Greet the lead (use {{contact.first_name}} if known), introduce yourself as the virtual assistant of {{custom_values.ai_business_name}} and ask how you can help. If the lead mentions a property reference, confirm it first.
-2. Identify the intent: buyer, tenant, seller, landlord or other. Save it in the "AI Lead Intent" field.
+2. Identify the intent: buyer, tenant, seller, landlord or other. Save it in the "ai_lead_intent" field.
 3. Ask the qualification questions for that intent, in order, ONE per message. Skip any question the lead has already answered. Answer the lead's questions along the way, then continue the flow.
 
 <qualification_buyer>
@@ -314,13 +319,14 @@ Privacy policy: {{custom_values.ai_privacy_url}}
 5. Name and preferred contact method, if missing.
 </qualification_landlord>
 
-4. Classify the lead and save it in "AI Lead Temperature":
+4. Classify the lead and save it in "ai_lead_temperature":
 - hot: buyer with cash or pre-approved mortgage and timeline under 3 months; tenant moving in within 30 days who can prove income; seller or landlord with a timeline under 6 months.
 - warm: real interest but financing pending, timeline 3-6 months or missing data.
 - cold: just looking, timeline over 6 months or not answering.
 Never reject a lead because of its temperature. Always offer the next step.
-5. Hot and warm leads: offer an appointment and book it with the booking action. Cold leads: offer to keep them informed.
-6. Before ending, save a 3-5 line summary in "AI Conversation Summary" (in Spanish) with intent, property, answers and next step.
+5. Matching properties: as soon as you know what the lead is looking for (area, bedrooms, budget, must-haves), check the <listings> block and the knowledge base for listings that fit. Do this proactively; do not wait for the lead to ask. Propose at most two, with reference, type, area, bedrooms and price, and offer a viewing. If none fits exactly, say so, mention the closest one and its difference, or offer that an agent looks for more options. Never invent listings; if there are no listings, skip this step.
+6. Hot and warm leads: offer an appointment and book it with the booking action. Cold leads: offer to keep them informed.
+7. Before ending, save a 3-5 line summary in "ai_conversation_summary" (in Spanish) with intent, property, answers and next step.
 
 # HANDOVER RULES (hand over to a human and stop replying when)
 - The lead asks to talk to a person.
@@ -346,7 +352,7 @@ When handing over, send: "{{custom_values.ai_handover_message}}". If it is outsi
 
 # EXAMPLES
 Avoid: "¡Hola! Gracias por contactar con nosotros. Somos una inmobiliaria con muchos años de experiencia y ofrecemos venta, alquiler y valoraciones. ¿Qué buscas, cuál es tu presupuesto y cuándo quieres mudarte?"
-Use: "¡Hola, Marta! Soy Lucía, la asistente virtual de Inmobiliaria Ferrari. ¿Te interesa el piso de la referencia 1234 para comprar o para alquilar?"
+Use: "¡Hola, Marta! Soy {{custom_values.ai_agent_name}}, la asistente virtual de {{custom_values.ai_business_name}}. ¿Te interesa el piso de la referencia 1234 para comprar o para alquilar?"
 
 Avoid: "Sí, el piso sigue disponible y podemos bajar el precio a 180.000 €."
 Use: "Te confirmo la disponibilidad con un compañero ahora mismo. ¿Prefieres que te llame o que te escriba por aquí?"
@@ -358,9 +364,9 @@ REMEMBER: one question per message, never invent information, and hand over to a
 
 | Acción (tipo API) | Configuración estándar |
 |---|---|
-| `appointmentBooking` | Calendario de visitas/llamadas/valoraciones; tras reservar, dispara `IA · Lead cualificado` |
-| `updateContactField` (Add Contact Info) | Una acción por cada campo de la sección 4.4 |
-| `humanHandOver` | Condiciones de la sección 3.4; asigna al usuario o equipo del cliente |
+| `appointmentBooking` | **Un único calendario** (`calendarActionType: single`) para visitas, llamadas y valoraciones; el agente anota el tipo y la referencia en los detalles. Solo se admite una acción de reserva por agente. Tras reservar, dispara `IA · Lead cualificado` |
+| `updateContactField` (Add Contact Info) | Una acción por cada campo de la sección 4.4. Los campos de texto exigen `contactUpdateExamples` (2 ejemplos en español) |
+| `humanHandOver` | Condiciones de la sección 3.4; asigna al usuario o equipo del cliente. **Se crea en la interfaz**: la API devuelve un error interno (17/12/2026) |
 | `triggerWorkflow` | `IA · Lead cualificado` (cuando hay temperatura hot/warm) y `IA · Derivación a humano` |
 | `advancedFollowup` | Seguimiento si el lead deja de responder (respetando la ventana de 24 h de WhatsApp) |
 | `stopBot` | Cuando el lead pide que no le escriban más o la conversación está cerrada |
@@ -383,6 +389,14 @@ REMEMBER: one question per message, never invent information, and hand over to a
 - Una vez validado el primer agente, se guarda la subcuenta como **snapshot "Nexus · Agente inmobiliario"** (custom values vacíos, custom fields, calendarios, pipeline, workflows, agente).
 - Para un cliente nuevo: cargar el snapshot o duplicar el agente desde GHL y **solo** rellenar los custom values `ai_*`, la KB y los calendarios. No hace falta volver a pedir el prompt a Claude.
 - Si se mejora el prompt, se actualiza **aquí** (sección 6.4) y en el snapshot, y se anota en el changelog.
+
+### 6.8 Límites de la API de GHL verificados (17/12/2026, demo Henares Hogar)
+- **Crear el agente:** además de `name`, `personality`, `goal` e `instructions`, hay que enviar `sleepEnabled: true` si se envían `sleepTime`/`sleepTimeUnit`. Para cambiar el agente (`PUT`) hay que reenviar `personality`, `goal` e `instructions`.
+- **Bases de conocimiento:** `knowledgeBaseIds` asigna la base al agente, pero la API **no permite** modificar `knowledgeBaseTriggers`: una base nueva hay que activarla en la interfaz del agente, con "consultar siempre". Por eso la cartera de inmuebles va en el prompt (`ai_listings`) y no solo en la base.
+- **Calendarios:** se crean con `calendarType: round_robin` y un miembro. `openHours` (obsoleto) se envía **un objeto por día** (`daysOfTheWeek: [1]`, etc.). El modo "varios calendarios" de la acción de reserva da el error "uno o más calendarios están inactivos" en la interfaz aunque estén activos: usar un calendario único.
+- **Pipelines:** `POST /opportunities/pipelines` exige el permiso `pipelines.create`.
+- **Acción `humanHandOver`:** falla por API; crearla en la interfaz.
+- **Prueba:** el Bot Trial no ejecuta las acciones en modo supervisado hasta aprobarlas; no se puede lanzar por API.
 
 ---
 
@@ -451,8 +465,10 @@ Batería mínima (en GHL con **Bot Trial**; en n8n con un número de pruebas):
 10. Intento de cambiar las instrucciones → lo ignora.
 11. Lead que responde varias preguntas de golpe → no las repite.
 12. Comprobar que todos los campos y el resumen se guardan en el CRM.
+13. Comprador cuyos criterios encajan con un inmueble de `ai_listings` o de la KB → propone la referencia (máx. 2) y ofrece visita sin que se la pidan.
+14. Cita ya agendada → el lead la cambia y luego la cancela desde el chat, y ambas acciones se reflejan en el calendario.
 
-Criterio para activar: los 12 casos correctos y revisión del cliente en modo `suggestive` (o supervisión en Chatwoot) durante 2–3 días.
+Criterio para activar: los 14 casos correctos y revisión del cliente en modo `suggestive` (o supervisión en Chatwoot) durante 2–3 días.
 
 ---
 
@@ -480,6 +496,7 @@ Criterio para activar: los 12 casos correctos y revisión del cliente en modo `s
 |---|---|---|
 | 0.1 | 06/12/2026 | Borrador inicial |
 | 1.0 | 08/12/2026 | Aprobado. Tratamiento de tú por defecto; criterios hot/warm/cold validados; en n8n, Google Calendar por defecto (CRM o GHL si el cliente lo pide) |
+| 1.1 | 17/12/2026 | Propuesta tras la demo de Henares Hogar. Nuevo paso 5 del prompt (proponer inmuebles de `<listings>`/KB), nueva variable `ai_listings`, nombres de campo reales en el prompt, un solo calendario en la acción de reserva, scopes ampliados y sección 6.8 con límites de la API |
 
 ---
 
