@@ -507,7 +507,7 @@ Criterio para activar: los 15 casos correctos y revisión del cliente en modo `s
 | 0.1 | 06/12/2026 | Borrador inicial |
 | 1.0 | 08/12/2026 | Aprobado. Tratamiento de tú por defecto; criterios hot/warm/cold validados; en n8n, Google Calendar por defecto (CRM o GHL si el cliente lo pide) |
 | 1.1 | 17/12/2026 | Propuesta tras la demo de Henares Hogar. Nuevo paso 5 del prompt (proponer inmuebles de `<listings>`/KB), nueva variable `ai_listings`, nombres de campo reales en el prompt, un solo calendario en la acción de reserva, scopes ampliados sección 6.8 con límites de la API y regla de datos obligatorios antes de reservar |
-| 1.2 | 18/12/2026 | Propuesta tras probar el chat web de Henares Hogar. Guardar temperatura y resumen al reservar, derivar o cancelar (no solo al final), sección «Guardado de datos» con valores limpios, no repetir ni pedir confirmación de respuestas claras, y `sleepAfterBooking: false` en la acción de reserva |
+| 1.2 | 18/12/2026 | Propuesta tras probar el chat web de Henares Hogar. Guardar temperatura y resumen al reservar, derivar o cancelar (no solo al final), sección «Guardado de datos» con valores limpios, no repetir ni pedir confirmación de respuestas claras, y `sleepAfterBooking: false` en la acción de reserva. Las descripciones de las acciones `ai_lead_temperature` y `ai_conversation_summary` deben decir **cuándo** guardar (al tener las respuestas clave y tras reservar/cambiar/cancelar/derivar); si dicen «antes de terminar», el agente nunca las guarda. Los campos desplegables no admiten `contactUpdateExamples` |
 
 ---
 
