@@ -1,0 +1,79 @@
+{
+ "name": "WF6 · Aviso por Telegram al derivar a humano (demo Henares Hogar)",
+ "nodes": [
+  {
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "ghl-derivado",
+    "responseMode": "onReceived",
+    "options": {}
+   },
+   "id": "wh-der",
+   "name": "Webhook GHL (derivado a humano)",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    0
+   ],
+   "webhookId": "ghl-derivado"
+  },
+  {
+   "parameters": {
+    "jsCode": "const b = $json.body || $json;\nconst cd = b.customData || {};\n// --- Configuración (cambiar por cliente) ---\nconst CHAT_ID = 'PENDIENTE_CHAT_ID';           // id del chat de Telegram de la persona que recibe el aviso\nconst GHL_BASE = 'https://app.gohighlevel.com'; // dominio con el que entras a GHL\nconst LOCATION_ID = 'fcnFmKOf3cTNTLw8cxMW';\n// -------------------------------------------\nconst nombre = b.full_name || b.name || 'Contacto sin nombre';\nconst id = b.contact_id || b.id || '';\nconst lineas = [\n  '🔔 Lead derivado a una persona',\n  '',\n  'Nombre: ' + nombre,\n  'Teléfono: ' + (b.phone || '—'),\n  'Email: ' + (b.email || '—'),\n  'Intención: ' + (cd.ai_lead_intent || '—'),\n  'Temperatura: ' + (cd.ai_lead_temperature || '—'),\n  'Inmueble: ' + (cd.ai_property_ref || '—'),\n  '',\n  'Resumen: ' + (cd.ai_conversation_summary || 'sin resumen guardado'),\n];\nif (id) lineas.push('', 'Abrir contacto: ' + GHL_BASE + '/v2/location/' + LOCATION_ID + '/contacts/detail/' + id);\nreturn [{json:{chat_id: CHAT_ID, text: lineas.join('\\n')}}];"
+   },
+   "id": "fmt",
+   "name": "Preparar mensaje",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    240,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "chatId": "={{ $json.chat_id }}",
+    "text": "={{ $json.text }}",
+    "additionalFields": {
+     "appendAttribution": false
+    }
+   },
+   "id": "tg",
+   "name": "Enviar a Telegram",
+   "type": "n8n-nodes-base.telegram",
+   "typeVersion": 1.2,
+   "position": [
+    480,
+    0
+   ]
+  }
+ ],
+ "connections": {
+  "Webhook GHL (derivado a humano)": {
+   "main": [
+    [
+     {
+      "node": "Preparar mensaje",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Preparar mensaje": {
+   "main": [
+    [
+     {
+      "node": "Enviar a Telegram",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1"
+ }
+}

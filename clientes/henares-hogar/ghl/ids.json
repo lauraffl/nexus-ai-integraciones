@@ -13,5 +13,38 @@
  ],
  "knowledgeBaseCarteraDemo": "ZJ7DIuoSvsXHM3Gn1rK6",
  "workflow_n8n_wf5": "o8L1bEPgoxgggtLs",
- "calendarioUnico": "xhXxpSXSbrMiuByTJUFB"
+ "calendarioUnico": "xhXxpSXSbrMiuByTJUFB",
+ "pipelines_v2": {
+  "Compradores e inquilinos": {
+   "id": "0QsPm9UweXnyKpJmIXlI",
+   "stages": {
+    "Nuevo": "ffd1d17b-26e3-49e2-bf38-5fe8cd6cf3d5",
+    "Cualificado": "0a7c2b99-92f2-4447-a7b3-ab51d7628175",
+    "Visita agendada": "2eb97914-1eb7-4daf-94c1-b83fdd9954f0",
+    "Visita realizada": "4951a1c6-01b4-4f35-9313-fb1607583724",
+    "Oferta o reserva": "1ac4eb8e-49f4-4f04-9c85-5e0dbfb0190d",
+    "Documentación": "aa5abaef-3d09-4455-8577-bcf94e350487",
+    "Cierre": "bc844865-bf09-4702-88a0-796d9d265138"
+   }
+  },
+  "Propietarios": {
+   "id": "V5khNHDnLwPYUawB1lbl",
+   "stages": {
+    "Nuevo": "3d0d92aa-e1fe-4eba-865d-7a8e61fcc1e5",
+    "Valoración agendada": "9d6ae7ee-2bbb-4652-bbfa-baa8fbaeba72",
+    "Valoración hecha": "0258b861-a86e-4fbf-8dc9-ef02728fcb55",
+    "Encargo firmado": "77f5b29e-1fbd-4a92-8064-d204a60768fc",
+    "Documentación": "43647cf8-ccdd-4e8c-8f0a-26368bec4668",
+    "Publicado": "db0303b0-7400-4030-b4e2-c6fcab73b0cd"
+   }
+  }
+ },
+ "campos_nuevos_v2": {
+  "ai_contact_pref": "5NxtDe83sMI68zlSmMH9",
+  "ai_lead_source": "pzu1SxpB0BQVn2YCjoIL",
+  "ai_employment": "MQBm3ttPF3LrWFl4gGoT",
+  "ai_sale_reason": "X0X9FC6theRg6K1XCww9",
+  "ai_vacancy_service": "M5LHfc8FnFkhcB0nLnh9",
+  "ai_property_price": "ttoGpmorosx6gnXqMRSF"
+ }
 }
