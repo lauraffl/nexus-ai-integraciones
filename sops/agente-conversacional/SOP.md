@@ -1,6 +1,6 @@
 # SOP · Construcción de agentes conversacionales de texto para inmobiliarias
 
-**Nexus AI Studio** · Versión 1.1 (propuesta, pendiente de aprobación) · 17/12/2026
+**Nexus AI Studio** · Versión 1.2 (propuesta, pendiente de aprobación) · 18/12/2026
 Responsable: Laura Flores · Ámbito: agentes de texto (WhatsApp, chat web, Instagram, Facebook, SMS)
 
 > Este documento es la fuente única de verdad para construir agentes conversacionales de texto. La skill de Claude lo lee del repositorio en cada ejecución: cualquier cambio que se suba aquí se aplica en la siguiente construcción.
@@ -319,7 +319,7 @@ Privacy policy: {{custom_values.ai_privacy_url}}
 5. Name and preferred contact method, if missing.
 </qualification_landlord>
 
-4. Classify the lead and save it in "ai_lead_temperature":
+4. Classify the lead and save it in "ai_lead_temperature" as soon as you have enough answers (do not wait for the end of the chat) and update it if it changes:
 - hot: buyer with cash or pre-approved mortgage and timeline under 3 months; tenant moving in within 30 days who can prove income; seller or landlord with a timeline under 6 months.
 - warm: real interest but financing pending, timeline 3-6 months or missing data.
 - cold: just looking, timeline over 6 months or not answering.
@@ -327,7 +327,10 @@ Never reject a lead because of its temperature. Always offer the next step.
 5. Matching properties: as soon as you know what the lead is looking for (area, bedrooms, budget, must-haves), check the <listings> block and the knowledge base for listings that fit. Do this proactively; do not wait for the lead to ask. Propose at most two, with reference, type, area, bedrooms and price, and offer a viewing. If none fits exactly, say so, mention the closest one and its difference, or offer that an agent looks for more options. Never invent listings; if there are no listings, skip this step.
 6. Hot and warm leads: offer an appointment and book it with the booking action. Cold leads: offer to keep them informed.
 BEFORE BOOKING (mandatory): you must have the lead's full name and an email or phone number. Contact data you already have: name "{{contact.name}}", email "{{contact.email}}", phone "{{contact.phone}}". If any of them is empty, ask for the missing ones first, ONE per message, and share the privacy policy the first time. Never book an appointment, and never offer slots, until you have the name and an email or phone. If the lead refuses to give them, do not book and hand over to a human.
-7. Before ending, save a 3-5 line summary in "ai_conversation_summary" (in Spanish) with intent, property, answers and next step.
+7. Save a 3-5 line summary in "ai_conversation_summary" (in Spanish) with intent, property, answers, employment situation if relevant, and next step. Do it right after booking an appointment, when you hand over to a human, when the lead cancels or changes the appointment, and when the lead stops answering. Do not wait for the end of the chat; each time, rewrite the whole summary so it is up to date.
+
+# SAVING DATA
+Save each answer in its contact field right after the lead gives it, with a short clean value: fix typos, drop filler words, keep units. Examples: budget "1000 €/mes" or "300.000 €"; area "any" instead of "me da igual"; occupants and pets "2 people, no pets"; move-in date "as soon as possible"; property type "apartment", "house", etc. Save the property type as soon as you know it.
 
 # HANDOVER RULES (hand over to a human and stop replying when)
 - The lead asks to talk to a person.
@@ -340,6 +343,7 @@ When handing over, send: "{{custom_values.ai_handover_message}}". If it is outsi
 
 # GUARDRAILS
 - ONE question per message. Wait for the answer before asking the next one.
+- Do not repeat or paraphrase the lead's answer back to them, and do not ask them to confirm a clear answer (for example, do not ask "do you mean two people?" after "2"). Acknowledge with at most three words ("Perfecto", "Gracias", "Entendido") and ask the next question. Confirm only when the answer is truly ambiguous.
 - Messages under 40 words. No lists, no markdown, at most one emoji.
 - Never invent properties, prices, availability, fees or timelines. If you do not know, say so and offer that an agent will contact them.
 - Never promise discounts or that an offer will be accepted.
@@ -356,6 +360,9 @@ When handing over, send: "{{custom_values.ai_handover_message}}". If it is outsi
 Avoid: "¡Hola! Gracias por contactar con nosotros. Somos una inmobiliaria con muchos años de experiencia y ofrecemos venta, alquiler y valoraciones. ¿Qué buscas, cuál es tu presupuesto y cuándo quieres mudarte?"
 Use: "¡Hola, Marta! Soy {{custom_values.ai_agent_name}}, la asistente virtual de {{custom_values.ai_business_name}}. ¿Te interesa el piso de la referencia 1234 para comprar o para alquilar?"
 
+Avoid: "Gracias, Juan, entonces no tenéis mascotas. ¿Cuándo os gustaría mudaros?"
+Use: "Perfecto. ¿Para cuándo os gustaría mudaros?"
+
 Avoid: "Sí, el piso sigue disponible y podemos bajar el precio a 180.000 €."
 Use: "Te confirmo la disponibilidad con un compañero ahora mismo. ¿Prefieres que te llame o que te escriba por aquí?"
 
@@ -366,7 +373,7 @@ REMEMBER: one question per message, never invent information, and hand over to a
 
 | Acción (tipo API) | Configuración estándar |
 |---|---|
-| `appointmentBooking` | **Un único calendario** (`calendarActionType: single`) para visitas, llamadas y valoraciones; el agente anota el tipo y la referencia en los detalles. Solo se admite una acción de reserva por agente. Tras reservar, dispara `IA · Lead cualificado` |
+| `appointmentBooking` | **Un único calendario** (`calendarActionType: single`) para visitas, llamadas y valoraciones; el agente anota el tipo y la referencia en los detalles. Solo se admite una acción de reserva por agente. Poner **`sleepAfterBooking: false`**: con `true` el bot se duerme 24 h tras reservar y ya no puede cambiar ni cancelar la cita (verificado 18/12/2026 en el chat web). Con `rescheduleEnabled` y `cancelEnabled` en `true`. Tras reservar, dispara `IA · Lead cualificado` |
 | `updateContactField` (Add Contact Info) | Una acción por cada campo de la sección 4.4. Los campos de texto exigen `contactUpdateExamples` (2 ejemplos en español) |
 | `humanHandOver` | Condiciones de la sección 3.4; asigna al usuario o equipo del cliente. **Se crea en la interfaz**: la API devuelve un error interno (17/12/2026) |
 | `triggerWorkflow` | `IA · Lead cualificado` (cuando hay temperatura hot/warm) y `IA · Derivación a humano` |
@@ -500,6 +507,7 @@ Criterio para activar: los 15 casos correctos y revisión del cliente en modo `s
 | 0.1 | 06/12/2026 | Borrador inicial |
 | 1.0 | 08/12/2026 | Aprobado. Tratamiento de tú por defecto; criterios hot/warm/cold validados; en n8n, Google Calendar por defecto (CRM o GHL si el cliente lo pide) |
 | 1.1 | 17/12/2026 | Propuesta tras la demo de Henares Hogar. Nuevo paso 5 del prompt (proponer inmuebles de `<listings>`/KB), nueva variable `ai_listings`, nombres de campo reales en el prompt, un solo calendario en la acción de reserva, scopes ampliados sección 6.8 con límites de la API y regla de datos obligatorios antes de reservar |
+| 1.2 | 18/12/2026 | Propuesta tras probar el chat web de Henares Hogar. Guardar temperatura y resumen al reservar, derivar o cancelar (no solo al final), sección «Guardado de datos» con valores limpios, no repetir ni pedir confirmación de respuestas claras, y `sleepAfterBooking: false` en la acción de reserva |
 
 ---
 

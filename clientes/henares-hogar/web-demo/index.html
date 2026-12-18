@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Henares Hogar · Página de prueba del chat</title>
+<style>
+  :root { --azul:#0b2a6f; --claro:#f3f6fb; --texto:#1c2430; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--texto); background:#fff; }
+  header { background:var(--azul); color:#fff; padding:18px 6vw; display:flex; justify-content:space-between; align-items:center; }
+  header strong { font-size:1.25rem; letter-spacing:.3px; }
+  header span { opacity:.8; font-size:.9rem; }
+  .hero { padding:72px 6vw; background:var(--claro); }
+  .hero h1 { margin:0 0 12px; font-size:2.2rem; color:var(--azul); }
+  .hero p { max-width:640px; font-size:1.1rem; line-height:1.6; margin:0; }
+  .tarjetas { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:20px; padding:48px 6vw; }
+  .tarjeta { border:1px solid #dfe5ef; border-radius:12px; padding:22px; }
+  .tarjeta h3 { margin:0 0 8px; color:var(--azul); }
+  .aviso { margin:0 6vw 48px; padding:16px 20px; background:#fff8e1; border:1px solid #f0dd9a; border-radius:10px; font-size:.95rem; }
+  footer { padding:24px 6vw; color:#6b7686; font-size:.85rem; border-top:1px solid #e6eaf1; }
+</style>
+</head>
+<body>
+<header>
+  <strong>Henares Hogar</strong>
+  <span>Inmobiliaria ficticia · Alcalá de Henares</span>
+</header>
+
+<section class="hero">
+  <h1>Encuentra tu casa en Alcalá de Henares</h1>
+  <p>Compra, alquiler y venta con un equipo que te acompaña en todo el proceso. Escríbenos desde el chat y te atendemos al momento.</p>
+</section>
+
+<section class="tarjetas">
+  <div class="tarjeta"><h3>Comprar</h3><p>Te ayudamos a encontrar el inmueble que encaja con tu presupuesto y tu zona.</p></div>
+  <div class="tarjeta"><h3>Alquilar</h3><p>Opciones de alquiler para particulares y familias, con gestión de la documentación.</p></div>
+  <div class="tarjeta"><h3>Vender</h3><p>Valoración gratuita y acompañamiento hasta la firma.</p></div>
+</section>
+
+<div class="aviso">
+  Página de prueba interna de Nexus AI Studio. Henares Hogar es una inmobiliaria ficticia creada para la demostración del agente conversacional. Los datos que escribas en el chat se guardan en la subcuenta de pruebas.
+</div>
+
+<footer>Demo · Nexus AI Studio</footer>
+
+<!-- Widget de chat de GoHighLevel (Henares Hogar · Chat web). El identificador del widget no es una clave. -->
+<script src="https://widgets.leadconnectorhq.com/loader.js" data-resources-url="https://widgets.leadconnectorhq.com/chat-widget/loader.js" data-widget-id="6b24f1393b7dc65ef7882749"></script>
+</body>
+</html>

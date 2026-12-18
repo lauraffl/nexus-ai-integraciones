@@ -20,7 +20,7 @@
   },
   {
    "parameters": {
-    "jsCode": "const b = $json.body || $json;\nconst cd = b.customData || {};\nconst intent = (cd.ai_lead_intent || b.ai_lead_intent || '').toLowerCase();\nconst porIntent = {buyer:'Comprador', seller:'Vendedor', landlord:'Propietario', tenant:'Inquilino'};\nconst roles = ['Comprador','Vendedor','Propietario','Inquilino'];\nlet rol = cd.rol || porIntent[intent] || 'Comprador';\nif (!roles.includes(rol)) rol = porIntent[String(rol).toLowerCase()] || 'Comprador';\nconst nombre = b.full_name || [b.first_name, b.last_name].filter(Boolean).join(' ') || 'Cliente sin nombre';\nreturn [{json:{\n  nombre,\n  telefono: b.phone || '',\n  email: b.email || '',\n  rol,\n  inmueble: cd.inmueble || cd.ai_property_ref || b.ai_property_ref || '',\n  ghl_contact_id: b.contact_id || (b.contact && b.contact.id) || ''\n}}];"
+    "jsCode": "const b = $json.body || $json;\nconst cd = b.customData || {};\nconst intent = (cd.ai_lead_intent || b.ai_lead_intent || '').toLowerCase();\nconst porIntent = {buyer:'Comprador', seller:'Vendedor', landlord:'Propietario', tenant:'Inquilino'};\nconst roles = ['Comprador','Vendedor','Propietario','Inquilino'];\nlet rol = cd.rol || porIntent[intent] || 'Comprador';\nif (!roles.includes(rol)) rol = porIntent[String(rol).toLowerCase()] || 'Comprador';\nconst nombre = b.full_name || b.name || [b.first_name, b.last_name].filter(Boolean).join(' ') || 'Cliente sin nombre';\nreturn [{json:{\n  nombre,\n  telefono: b.phone || '',\n  email: b.email || '',\n  rol,\n  inmueble: cd.inmueble || cd.ai_property_ref || b.ai_property_ref || '',\n  ghl_contact_id: b.contact_id || b.id || (b.contact && b.contact.id) || ''\n}}];"
    },
    "id": "in-ghl",
    "name": "Normalizar datos GHL",
