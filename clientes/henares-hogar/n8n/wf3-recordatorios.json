@@ -95,7 +95,7 @@
   },
   {
    "parameters": {
-    "jsCode": "// ---- Configuración de la demo ----\nconst COMERCIAL = 'somosnexusaistudio@gmail.com';\nconst UMBRALES = [2, 5, 9, 12];            // días desde el alta: 3 recordatorios al cliente y aviso al comercial\nconst ENLACE = 'https://n8n.nexusaistudio.es/form/subir-documentos-demo?id_cliente=';\n// -----------------------------------\nlet solo = null;\ntry { solo = $('Prueba manual (webhook)').first().json.query.id_cliente || null; } catch (e) {}\nconst clientes = $('Leer clientes').all().map(i => i.json);\nconst filas = $input.all().map(i => i.json);\nconst hoy = $now.setZone('Europe/Madrid').startOf('day');\nconst hoyTxt = hoy.toFormat('dd/MM/yyyy');\nconst lista = a => '<ul>' + a.map(d => '<li>' + d + '</li>').join('') + '</ul>';\nconst out = [];\nfor (const c of clientes) {\n  if (!c.id_cliente || (solo && c.id_cliente !== solo)) continue;\n  if (String(c.estado).trim().toLowerCase() !== 'en curso') continue;\n  const alta = DateTime.fromFormat(String(c.fecha_alta).trim(), 'd/M/yyyy', { zone: 'Europe/Madrid' });\n  if (!alta.isValid) continue;\n  const dias = Math.floor(hoy.diff(alta.startOf('day'), 'days').days);\n  const suyas = filas.filter(f => f.id_cliente === c.id_cliente);\n  const pend = suyas.filter(f => f.responsable === 'cliente' && f.estado === 'pendiente');\n  const revisar = suyas.filter(f => f.responsable === 'cliente' && f.estado === 'revisar');\n  if (!pend.length) continue;\n  const etapa = UMBRALES.filter(u => dias >= u).length;\n  const ultima = Math.max(0, ...suyas.map(f => { const m = /^R(\\d)\\|/.exec(String(f.ultimo_recordatorio || '')); return m ? Number(m[1]) : 0; }));\n  if (etapa === 0 || etapa <= ultima) continue;\n  const nombre = String(c.nombre).split(' ')[0];\n  const filas_marcar = pend.map(f => f.row_number);\n  const base = { id_cliente: c.id_cliente, etapa, dias, filas_marcar, hoy: hoyTxt };\n  if (etapa === 4) {\n    const html = `<div style=\"font-family:Arial,sans-serif;max-width:560px;color:#222\"><p><b>Aviso al comercial:</b> ${c.nombre} (${c.rol}) lleva ${dias} días sin entregar parte de la documentación.</p>\n<p><b>Sin entregar:</b></p>${lista(pend.map(f => f.documento))}${revisar.length ? '<p><b>En revisión por el equipo:</b></p>' + lista(revisar.map(f => f.documento)) : ''}\n<p>Contacto: ${c.telefono} · ${c.email}${c.inmueble ? ' · ' + c.inmueble : ''}</p><p>Se le han enviado 3 recordatorios automáticos. Conviene llamarle.</p>\n<p style=\"font-size:12px;color:#888\">Aviso automático de la demo de Nexus AI Studio.</p></div>`;\n    out.push({ json: { ...base, para: 'comercial', to: COMERCIAL, subject: '⚠ ' + c.nombre + ': ' + pend.length + ' documentos sin entregar tras ' + dias + ' días', html } });\n  } else {\n    const asunto = ['', 'Recordatorio: faltan documentos para tu operación', 'Seguimos esperando algunos documentos', 'Último recordatorio: documentación pendiente'][etapa];\n    const intro = ['', 'Te escribimos para recordarte que todavía nos faltan estos documentos:', 'Para no retrasar tu operación, seguimos necesitando:', 'Queremos ayudarte a cerrar tu expediente. Aún nos faltan:'][etapa];\n    const html = `<div style=\"font-family:Arial,sans-serif;max-width:560px;color:#222\"><p>Hola, ${nombre}:</p><p>${intro}</p>${lista(pend.map(f => f.documento))}\n<p><a href=\"${ENLACE}${encodeURIComponent(c.id_cliente)}\" style=\"background:#0E0E10;color:#F5F1E8;padding:12px 20px;text-decoration:none;border-radius:6px;display:inline-block\">Subir mis documentos</a></p>\n<p>Si tienes alguna duda sobre qué documento necesitamos, responde a este correo y te ayudamos.</p><p>Un saludo,<br>El equipo de Henares Hogar</p>\n<p style=\"font-size:12px;color:#888\">Mensaje de demostración de Nexus AI Studio.</p></div>`;\n    out.push({ json: { ...base, para: 'cliente', to: c.email, subject: asunto, html } });\n  }\n}\nreturn out;"
+    "jsCode": "// ---- Configuración de la demo ----\nconst COMERCIAL = 'somosnexusaistudio@gmail.com';\nconst UMBRALES = [2, 5, 9, 12];            // días desde el alta: 3 recordatorios al cliente y aviso al comercial\nconst ENLACE = 'https://n8n.nexusaistudio.es/form/subir-documentos-demo?id_cliente=';\n// -----------------------------------\nlet solo = null, forzarDias = null, viaWebhook = false;\ntry { const q = $('Prueba manual (webhook)').first().json.query || {}; viaWebhook = true; solo = q.id_cliente || null; if (q.dias !== undefined) forzarDias = Number(q.dias); } catch (e) {}\nif (viaWebhook && !solo) return [];   // la prueba por webhook exige id_cliente: nunca escribe a todos\nconst clientes = $('Leer clientes').all().map(i => i.json);\nconst filas = $input.all().map(i => i.json);\nconst hoy = $now.setZone('Europe/Madrid').startOf('day');\nconst hoyTxt = hoy.toFormat('dd/MM/yyyy');\nconst lista = a => '<ul>' + a.map(d => '<li>' + d + '</li>').join('') + '</ul>';\nconst out = [];\nfor (const c of clientes) {\n  if (!c.id_cliente || (solo && c.id_cliente !== solo)) continue;\n  if (String(c.estado).trim().toLowerCase() !== 'en curso') continue;\n  const alta = DateTime.fromFormat(String(c.fecha_alta).trim(), 'd/M/yyyy', { zone: 'Europe/Madrid' });\n  if (!alta.isValid) continue;\n  const dias = forzarDias !== null ? forzarDias : Math.floor(hoy.diff(alta.startOf('day'), 'days').days);   // forzarDias solo se usa en pruebas\n  const suyas = filas.filter(f => f.id_cliente === c.id_cliente);\n  const pend = suyas.filter(f => f.responsable === 'cliente' && f.estado === 'pendiente');\n  const revisar = suyas.filter(f => f.responsable === 'cliente' && f.estado === 'revisar');\n  if (!pend.length) continue;\n  const etapa = UMBRALES.filter(u => dias >= u).length;\n  const ultima = Math.max(0, ...suyas.map(f => { const m = /^R(\\d)\\|/.exec(String(f.ultimo_recordatorio || '')); return m ? Number(m[1]) : 0; }));\n  if (etapa === 0 || etapa <= ultima) continue;\n  const nombre = String(c.nombre).split(' ')[0];\n  const filas_marcar = pend.map(f => f.row_number);\n  const base = { id_cliente: c.id_cliente, etapa, dias, filas_marcar, hoy: hoyTxt };\n  if (etapa === 4) {\n    const html = `<div style=\"font-family:Arial,sans-serif;max-width:560px;color:#222\"><p><b>Aviso al comercial:</b> ${c.nombre} (${c.rol}) lleva ${dias} días sin entregar parte de la documentación.</p>\n<p><b>Sin entregar:</b></p>${lista(pend.map(f => f.documento))}${revisar.length ? '<p><b>En revisión por el equipo:</b></p>' + lista(revisar.map(f => f.documento)) : ''}\n<p>Contacto: ${c.telefono} · ${c.email}${c.inmueble ? ' · ' + c.inmueble : ''}</p><p>Se le han enviado 3 recordatorios automáticos. Conviene llamarle.</p>\n<p style=\"font-size:12px;color:#888\">Aviso automático de la demo de Nexus AI Studio.</p></div>`;\n    out.push({ json: { ...base, para: 'comercial', to: COMERCIAL, subject: '⚠ ' + c.nombre + ': ' + pend.length + ' documentos sin entregar tras ' + dias + ' días', html } });\n  } else {\n    const asunto = ['', 'Recordatorio: faltan documentos para tu operación', 'Seguimos esperando algunos documentos', 'Último recordatorio: documentación pendiente'][etapa];\n    const intro = ['', 'Te escribimos para recordarte que todavía nos faltan estos documentos:', 'Para no retrasar tu operación, seguimos necesitando:', 'Queremos ayudarte a cerrar tu expediente. Aún nos faltan:'][etapa];\n    const html = `<div style=\"font-family:Arial,sans-serif;max-width:560px;color:#222\"><p>Hola, ${nombre}:</p><p>${intro}</p>${lista(pend.map(f => f.documento))}\n<p><a href=\"${ENLACE}${encodeURIComponent(c.id_cliente)}\" style=\"background:#0E0E10;color:#F5F1E8;padding:12px 20px;text-decoration:none;border-radius:6px;display:inline-block\">Subir mis documentos</a></p>\n<p>Si tienes alguna duda sobre qué documento necesitamos, responde a este correo y te ayudamos.</p><p>Un saludo,<br>El equipo de Henares Hogar</p>\n<p style=\"font-size:12px;color:#888\">Mensaje de demostración de Nexus AI Studio.</p></div>`;\n    out.push({ json: { ...base, para: 'cliente', to: c.email, subject: asunto, html } });\n  }\n}\nreturn out;"
    },
    "id": "r6",
    "name": "Calcular recordatorios",
@@ -170,6 +170,23 @@
      "name": "Drive Nexus"
     }
    }
+  },
+  {
+   "parameters": {
+    "httpMethod": "GET",
+    "path": "prueba-recordatorios",
+    "responseMode": "onReceived",
+    "options": {}
+   },
+   "id": "wh-prueba",
+   "name": "Prueba manual (webhook)",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    200
+   ],
+   "webhookId": "prueba-recordatorios"
   }
  ],
  "connections": {
@@ -244,6 +261,17 @@
     [
      {
       "node": "Anotar recordatorio en checklist",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Prueba manual (webhook)": {
+   "main": [
+    [
+     {
+      "node": "Leer clientes",
       "type": "main",
       "index": 0
      }
