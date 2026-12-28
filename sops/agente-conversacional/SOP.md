@@ -504,6 +504,7 @@ Criterio para activar: los 15 casos correctos y revisión del cliente en modo `s
 - **Clientes reales (DNI, nóminas, extractos):** cambiar el nodo «Clasificar con IA» a un proveedor con procesamiento en la UE. Primera opción: **Scaleway Generative APIs** (París, compatible con el formato de OpenAI, mismo modelo `qwen3.8-27b`). Solo cambian la URL, la credencial y el nombre del modelo. Mistral solo con plan de pago y endpoint europeo, porque su plan gratuito permite entrenar con los datos.
 - **Si el cliente acepta Groq:** activar la retención cero, aceptar su acuerdo de tratamiento de datos (DPA), nombrarlo como subencargado en el contrato y valorar con asesoría legal la transferencia fuera de la UE.
 - Las claves del proveedor de IA van **solo como credencial de n8n**, nunca en el chat ni en el repositorio.
+- **Limitación conocida (28/12/2026):** un PDF escaneado, que es solo imagen, no tiene texto que extraer y el modelo no puede clasificarlo si el nombre no ayuda: queda como «Sin clasificar» para revisión humana (falla de forma segura, no marca nada por error). Las fotos sí se leen. Se resolverá al pasar a un proveedor con lectura directa de PDF u OCR (p. ej. Scaleway) o convirtiendo las páginas a imagen. Mientras tanto, pedir en el formulario y en el email «una foto de cada documento o el PDF descargado, no escaneado».
 
 ---
 
