@@ -128,7 +128,7 @@
   },
   {
    "parameters": {
-    "jsCode": "const MODEL = 'gpt-4.1-mini';\nconst cliente = $('Leer cliente').first().json;\nconst filas = $input.all().map(i => i.json);\nconst pendientes = filas.filter(f => f.responsable === 'cliente' && f.estado !== 'recibido').map(f => f.documento);\nconst salida = [];\nfor (const f of $('Separar archivos').all()) {\n  const { archivo, mime, b64 } = f.json;\n  const prompt = 'You classify documents for a Spanish real estate agency. Look at the attached file and choose which of the following required documents it is. '\n    + 'Required documents (answer with the EXACT text of one item, or \"otro\" if none matches):\\n- ' + pendientes.join('\\n- ')\n    + '\\n\\nAlso say whether the file is legible and looks complete. Reply only with the JSON requested. Write \"motivo\" in Spanish, in one short sentence.';\n  const contenido = [{ type: 'input_text', text: prompt }];\n  if (mime === 'application/pdf') contenido.push({ type: 'input_file', filename: archivo, file_data: 'data:application/pdf;base64,' + b64 });\n  else contenido.push({ type: 'input_image', image_url: 'data:' + mime + ';base64,' + b64 });\n  const body = { model: MODEL, input: [{ role: 'user', content: contenido }],\n    text: { format: { type: 'json_schema', name: 'clasificacion', strict: true, schema: {\n      type: 'object', additionalProperties: false, required: ['tipo','confianza','legible','motivo'],\n      properties: { tipo: { type: 'string' }, confianza: { type: 'number' }, legible: { type: 'boolean' }, motivo: { type: 'string' } } } } } };\n  salida.push({ json: { archivo, mime, id_cliente: cliente.id_cliente, nombre_cliente: cliente.nombre, email: cliente.email, carpeta_id: cliente.carpeta_id, openai_body: body } });\n}\nreturn salida;"
+    "jsCode": "const MODEL = 'qwen/qwen3.8-27b';   // Groq, con visión\nconst cliente = $('Leer cliente').first().json;\nconst filas = $input.all().map(i => i.json);\nconst pendientes = filas.filter(f => f.responsable === 'cliente' && f.estado !== 'recibido').map(f => f.documento);\nconst textos = $('Extraer texto PDF').all();\nconst salida = [];\n$('Separar archivos').all().forEach((f, idx) => {\n  const { archivo, mime, b64 } = f.json;\n  const prompt = 'You classify documents for a Spanish real estate agency. Choose which of the following required documents the attached file is. '\n    + 'Required documents (use the EXACT text of one item as \"tipo\", or \"otro\" if none matches):\\n- ' + pendientes.join('\\n- ')\n    + '\\n\\nAlso say whether the file is legible and looks complete. Reply ONLY with a JSON object with these keys: '\n    + '\"tipo\" (string), \"confianza\" (number between 0 and 1), \"legible\" (boolean), \"motivo\" (one short sentence in Spanish).';\n  const contenido = [{ type: 'text', text: prompt }];\n  if (mime === 'application/pdf') {\n    const t = String((textos[idx] && textos[idx].json && textos[idx].json.text) || '').trim().slice(0, 6000);\n    contenido.push({ type: 'text', text: 'File name: ' + archivo + '\\nText extracted from the PDF:\\n' + (t || '(no text could be extracted; the PDF may be a scan)') });\n  } else {\n    contenido.push({ type: 'image_url', image_url: { url: 'data:' + mime + ';base64,' + b64 } });\n  }\n  const body = { model: MODEL, temperature: 0, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: contenido }] };\n  salida.push({ json: { archivo, mime, id_cliente: cliente.id_cliente, nombre_cliente: cliente.nombre, email: cliente.email, carpeta_id: cliente.carpeta_id, groq_body: body } });\n});\nreturn salida;"
    },
    "id": "w4",
    "name": "Preparar archivos",
@@ -142,12 +142,12 @@
   {
    "parameters": {
     "method": "POST",
-    "url": "https://api.openai.com/v1/responses",
+    "url": "https://api.groq.com/openai/v1/chat/completions",
     "authentication": "predefinedCredentialType",
-    "nodeCredentialType": "openAiApi",
+    "nodeCredentialType": "groqApi",
     "sendBody": true,
     "specifyBody": "json",
-    "jsonBody": "={{ JSON.stringify($json.openai_body) }}",
+    "jsonBody": "={{ JSON.stringify($json.groq_body) }}",
     "options": {
      "timeout": 120000
     }
@@ -161,15 +161,15 @@
     0
    ],
    "credentials": {
-    "openAiApi": {
-     "id": "XoT2AD4LSDX0ncO0",
-     "name": "OpenAI account"
+    "groqApi": {
+     "id": "SDr4FdDsg8rIlhZa",
+     "name": "Groq account"
     }
    }
   },
   {
    "parameters": {
-    "jsCode": "const prep = $('Preparar archivos').all();\nconst sepa = $('Separar archivos').all();\nconst filas = $('Leer checklist del cliente').all().map(i => i.json);\nconst out = [];\n$input.all().forEach((it, i) => {\n  const meta = prep[i].json;\n  let r = { tipo: 'otro', confianza: 0, legible: false, motivo: 'No se pudo interpretar la respuesta.' };\n  try {\n    const msg = (it.json.output || []).find(o => o.type === 'message');\n    const txt = msg.content.find(c => c.type === 'output_text').text;\n    r = JSON.parse(txt);\n  } catch (e) {}\n  const fila = filas.find(f => f.documento === r.tipo && f.responsable === 'cliente');\n  const ok = !!fila && r.legible && r.confianza >= 0.6;\n  const estado = ok ? 'recibido' : (fila ? 'revisar' : 'sin clasificar');\n  const nombreFinal = (fila ? r.tipo : 'Sin clasificar') + ' - ' + meta.archivo;\n  out.push({ json: { archivo: meta.archivo, nombre_final: nombreFinal, carpeta_id: meta.carpeta_id, id_cliente: meta.id_cliente,\n    nombre_cliente: meta.nombre_cliente, email: meta.email, tipo: r.tipo, confianza: r.confianza, legible: r.legible, motivo: r.motivo,\n    row_number: fila ? fila.row_number : null, estado }, binary: { data: sepa[i].binary.data } });\n});\nreturn out;"
+    "jsCode": "const prep = $('Preparar archivos').all();\nconst sepa = $('Separar archivos').all();\nconst filas = $('Leer checklist del cliente').all().map(i => i.json);\nconst out = [];\n$input.all().forEach((it, i) => {\n  const meta = prep[i].json;\n  let r = { tipo: 'otro', confianza: 0, legible: false, motivo: 'No se pudo interpretar la respuesta.' };\n  try {\n    const raw = String(it.json.choices[0].message.content || ''); r = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));\n  } catch (e) {}\n  const fila = filas.find(f => f.documento === r.tipo && f.responsable === 'cliente');\n  const ok = !!fila && r.legible && r.confianza >= 0.6;\n  const estado = ok ? 'recibido' : (fila ? 'revisar' : 'sin clasificar');\n  const nombreFinal = (fila ? r.tipo : 'Sin clasificar') + ' - ' + meta.archivo;\n  out.push({ json: { archivo: meta.archivo, nombre_final: nombreFinal, carpeta_id: meta.carpeta_id, id_cliente: meta.id_cliente,\n    nombre_cliente: meta.nombre_cliente, email: meta.email, tipo: r.tipo, confianza: r.confianza, legible: r.legible, motivo: r.motivo,\n    row_number: fila ? fila.row_number : null, estado }, binary: { data: sepa[i].binary.data } });\n});\nreturn out;"
    },
    "id": "w6",
    "name": "Interpretar resultado",
@@ -329,6 +329,22 @@
      "name": "Gmail Nexus"
     }
    }
+  },
+  {
+   "parameters": {
+    "operation": "pdf",
+    "binaryPropertyName": "data",
+    "options": {}
+   },
+   "id": "extr-pdf",
+   "name": "Extraer texto PDF",
+   "type": "n8n-nodes-base.extractFromFile",
+   "typeVersion": 1,
+   "position": [
+    190,
+    0
+   ],
+   "onError": "continueRegularOutput"
   }
  ],
  "connections": {
@@ -347,7 +363,7 @@
    "main": [
     [
      {
-      "node": "Leer cliente",
+      "node": "Extraer texto PDF",
       "type": "main",
       "index": 0
      }
@@ -458,6 +474,17 @@
     [
      {
       "node": "Confirmar al cliente",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Extraer texto PDF": {
+   "main": [
+    [
+     {
+      "node": "Leer cliente",
       "type": "main",
       "index": 0
      }
