@@ -1,0 +1,257 @@
+{
+ "name": "WF7 · Valor de la oportunidad desde la cartera (demo Henares Hogar)",
+ "nodes": [
+  {
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "ghl-valor-oportunidad",
+    "responseMode": "onReceived",
+    "options": {}
+   },
+   "id": "wh",
+   "name": "Webhook GHL (oportunidad creada)",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    0
+   ],
+   "webhookId": "ghl-valor-oportunidad"
+  },
+  {
+   "parameters": {
+    "jsCode": "const b = $json.body || $json;\nconst contactId = b.contact_id || b.contactId || (b.contact && b.contact.id) || b.id;\nif (!contactId) throw new Error('Falta contact_id en el webhook');\nreturn [{ json: { contactId } }];"
+   },
+   "id": "n1",
+   "name": "Normalizar",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    220,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "amount": 5,
+    "unit": "seconds"
+   },
+   "id": "w",
+   "name": "Esperar 5 s",
+   "type": "n8n-nodes-base.wait",
+   "typeVersion": 1.1,
+   "position": [
+    440,
+    0
+   ],
+   "webhookId": "wait-valor-op"
+  },
+  {
+   "parameters": {
+    "method": "GET",
+    "url": "=https://services.leadconnectorhq.com/contacts/{{ $json.contactId }}",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "Version",
+       "value": "2021-07-28"
+      }
+     ]
+    },
+    "options": {}
+   },
+   "id": "h1",
+   "name": "Leer contacto",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    660,
+    0
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "tk889xLbJw0dIwMy",
+     "name": "GHL Token Henares"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "jsCode": "// Config cliente: precios de cartera (venta en EUR; alquiler en EUR/mes) y id del campo ai_property_ref\nconst PRECIOS = {\"HH-101\": 259000, \"HH-102\": 198000, \"HH-103\": 289000, \"HH-104\": 349000, \"HH-105\": 285000, \"HH-201\": 950, \"HH-202\": 1100};\nconst FIELD_REF = 'jPBcRlmjTPc7TO4NoRUt';\nconst c = $json.contact || {};\nconst f = (c.customFields || []).find(x => x.id === FIELD_REF);\nconst m = String((f && f.value) || '').toUpperCase().match(/HH-\\d+/);\nconst ref = m ? m[0] : null;\nconst precio = ref ? PRECIOS[ref] : null;\nif (!precio) return [];   // sin referencia o sin precio: no se toca la oportunidad\nreturn [{ json: { contactId: c.id, ref, precio } }];"
+   },
+   "id": "n2",
+   "name": "Precio de cartera",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    880,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "method": "GET",
+    "url": "=https://services.leadconnectorhq.com/opportunities/search?location_id=fcnFmKOf3cTNTLw8cxMW&contact_id={{ $json.contactId }}",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "Version",
+       "value": "2021-07-28"
+      }
+     ]
+    },
+    "options": {}
+   },
+   "id": "h2",
+   "name": "Buscar oportunidad",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1100,
+    0
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "tk889xLbJw0dIwMy",
+     "name": "GHL Token Henares"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "jsCode": "const d = $input.first().json;\nconst prev = $('Precio de cartera').first().json;\nconst opps = (d.opportunities || []).filter(o => o.status === 'open');\nopps.sort((a,b) => new Date(b.createdAt) - new Date(a.createdAt));\nif (!opps.length) return [];\nreturn [{ json: { oppId: opps[0].id, precio: prev.precio, ref: prev.ref } }];"
+   },
+   "id": "n3",
+   "name": "Elegir oportunidad",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1320,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "method": "PUT",
+    "url": "=https://services.leadconnectorhq.com/opportunities/{{ $json.oppId }}",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "Version",
+       "value": "2021-07-28"
+      }
+     ]
+    },
+    "options": {},
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={ \"monetaryValue\": {{ $json.precio }} }"
+   },
+   "id": "h3",
+   "name": "Actualizar valor",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1540,
+    0
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "tk889xLbJw0dIwMy",
+     "name": "GHL Token Henares"
+    }
+   }
+  }
+ ],
+ "connections": {
+  "Webhook GHL (oportunidad creada)": {
+   "main": [
+    [
+     {
+      "node": "Normalizar",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Normalizar": {
+   "main": [
+    [
+     {
+      "node": "Esperar 5 s",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Esperar 5 s": {
+   "main": [
+    [
+     {
+      "node": "Leer contacto",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Leer contacto": {
+   "main": [
+    [
+     {
+      "node": "Precio de cartera",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Precio de cartera": {
+   "main": [
+    [
+     {
+      "node": "Buscar oportunidad",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Buscar oportunidad": {
+   "main": [
+    [
+     {
+      "node": "Elegir oportunidad",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Elegir oportunidad": {
+   "main": [
+    [
+     {
+      "node": "Actualizar valor",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1"
+ }
+}
